@@ -48,12 +48,11 @@
     .wrap { width: min(100% - 40px, 1080px); margin-inline: auto; }
     header { height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
     .brand { font-size: 15px; font-weight: 700; letter-spacing: -.03em; }
-    .theme-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; }
-    .theme-switch button { border: 0; border-radius: 999px; padding: 8px 11px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
-    .theme-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-    .theme-switch button:hover { color: var(--ink); }
-    .theme-switch button[aria-pressed="true"]:hover { color: var(--paper); }
-    .theme-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .theme-toggle { display: grid; width: 40px; height: 40px; place-items: center; flex: 0 0 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; transition: background-color .2s ease, border-color .2s ease, transform .2s ease; }
+    .theme-toggle:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); transform: rotate(-8deg); }
+    .theme-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+    .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) { .theme-toggle { transition: none; } }
     main { padding: clamp(82px, 15vw, 164px) 0 110px; }
     .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--accent); font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #55a579; box-shadow: 0 0 0 4px #55a57920; }
@@ -74,11 +73,9 @@
 <body>
   <header class="wrap">
     <div class="brand">SYDOR<span aria-hidden="true">.</span></div>
-    <div class="theme-switch" role="group" aria-label="Choose colour theme">
-      <button type="button" data-theme-choice="system" aria-pressed="true">System</button>
-      <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
-      <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
-    </div>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Appearance: System. Switch to light mode." title="Appearance: System">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="12.5" rx="2"></rect><path d="M8.5 20h7M12 16.5V20"></path></svg>
+    </button>
   </header>
   <main class="wrap">
     <div class="eyebrow"><span class="dot" aria-hidden="true"></span> Software Developer</div>
@@ -90,16 +87,27 @@
   <script>
     const root = document.documentElement;
     const themeColor = document.getElementById('theme-color');
-    const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = themeToggle.querySelector('svg');
     const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-    const initialTheme = root.dataset.theme || 'system';
-    themeButtons.forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === initialTheme));
-    });
+    const themeOrder = ['system', 'light', 'dark'];
+    const themeIcons = {
+      system: '<rect x="3.5" y="4" width="17" height="12.5" rx="2"></rect><path d="M8.5 20h7M12 16.5V20"></path>',
+      light: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>',
+      dark: '<path d="M20.8 13.2A8.5 8.5 0 0 1 10.8 3.2 8.5 8.5 0 1 0 20.8 13.2Z"></path>'
+    };
+    const themeNames = { system: 'System', light: 'Light', dark: 'Dark' };
 
     function updateThemeColor() {
       const isDark = root.dataset.theme === 'dark' || (!root.dataset.theme && systemTheme.matches);
       themeColor.content = isDark ? '#141a17' : '#f6f5f2';
+    }
+
+    function updateThemeToggle(theme) {
+      const nextTheme = themeOrder[(themeOrder.indexOf(theme) + 1) % themeOrder.length];
+      themeIcon.innerHTML = themeIcons[theme];
+      themeToggle.setAttribute('aria-label', `Appearance: ${themeNames[theme]}. Switch to ${nextTheme} mode.`);
+      themeToggle.title = `Appearance: ${themeNames[theme]}`;
     }
 
     function chooseTheme(theme) {
@@ -108,19 +116,20 @@
       } else {
         root.dataset.theme = theme;
       }
-      themeButtons.forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
-      });
       try { localStorage.setItem('theme', theme); } catch {}
+      updateThemeToggle(theme);
       updateThemeColor();
     }
 
-    themeButtons.forEach(button => {
-      button.addEventListener('click', () => chooseTheme(button.dataset.themeChoice));
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = root.dataset.theme || 'system';
+      const nextTheme = themeOrder[(themeOrder.indexOf(currentTheme) + 1) % themeOrder.length];
+      chooseTheme(nextTheme);
     });
     systemTheme.addEventListener('change', () => {
       if (!root.dataset.theme) updateThemeColor();
     });
+    updateThemeToggle(root.dataset.theme || 'system');
     updateThemeColor();
     document.getElementById('year').textContent = new Date().getFullYear();
   </script>
